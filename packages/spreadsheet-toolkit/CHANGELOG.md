@@ -36,6 +36,8 @@ The imported values follow the Wolfram `Import` more closely:
 - A formula cell without a stored value is `0.0` (it was `""`).
 - An empty sheet is `[[]]` (it was `[[""]]`).
 
+Python 3.10 or later is required; Python 3.9 is no longer supported.
+
 ### Names of the earlier versions
 
 They remain available:

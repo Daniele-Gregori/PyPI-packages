@@ -16,6 +16,7 @@
 - The default range is written down directly in order of complexity, without measuring any number: `complexity_range(100)` takes about 10 milliseconds instead of 100.
 - A custom `complexity_function` has to be monotonic. One that never exceeds `x` on the integers raises a `ValueError`.
 - An `x` that is not a finite real number raises a `TypeError`.
+- Python 3.10 or later is required; Python 3.9 is no longer supported.
 
 ## 0.0.5
 
