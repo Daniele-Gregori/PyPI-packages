@@ -5,7 +5,7 @@
 [![Python](https://img.shields.io/pypi/pyversions/spreadsheet-toolkit.svg)](https://pypi.org/project/spreadsheet-toolkit/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Tools and utilities for spreadsheet analysis: formula **dependency tracing**, workbook import, and cell reference conversion.
+Tools and utilities for spreadsheet analysis: formula **dependency tracing** and parsing, contraction of cells into ranges, workbook import, and cell reference conversion.
 
 ## Installation
 
@@ -27,115 +27,145 @@ Trace all the formula dependencies of a spreadsheet cell, recursively, down to t
 from spreadsheet_toolkit import spreadsheet_trace
 
 spreadsheet_trace("book.xlsx", "D1")
-# ['D1', 'C1*2', ['C1', 'A1+B1', ['A1', 10], ['B1', 20]]]
+# ['D1', 'C1*2', ['C1', 'A1+B1', ['A1', 10.0], ['B1', 20.0]]]
 ```
 
 Cell ranges are expanded, and absolute references (`$B$10`) are followed like plain ones:
 
 ```python
 spreadsheet_trace("sales.xlsx", "F2")
-# ['F2', 'E2*$B$10', ['E2', 'C2*D2', ['C2', 25.5], ['D2', 100]], ['B10', 0.22]]
-
-spreadsheet_trace("data.xlsx", "B1")
-# ['B1', 'SUM(A1:A3)', ['A1', 15], ['A2', 22], ['A3', 8]]
+# ['F2', 'E2*$B$10', ['E2', 'C2*D2', ['C2', 25.5], ['D2', 100.0]], ['B10', 0.22]]
 ```
 
-Cross-sheet references and column ranges (e.g. `Products!A:C`, expanded across all rows of the referenced sheet) are supported:
+In a workbook with several sheets every cell is written with its sheet. Cross-sheet references, whole-column ranges (expanded across all rows of the sheet), 3D references and defined names are followed:
 
 ```python
 spreadsheet_trace("report.xlsx", "Summary!B3")
-# ['Summary!B3', 'Input!B14', ['Input!B14', 'SUM(B2:B13)', ['B2', 12000.0], ...]]
+# ['Summary!B3', 'Input!B14', ['Input!B14', 'SUM(B2:B13)', ['Input!B2', 12000.0], ...]]
 
-spreadsheet_trace("orders.xlsx", "Orders!D2")
-# ['Orders!D2', 'VLOOKUP(B2,Products!A:C,3,FALSE)', ['B2', 101],
-#  ['Products!A1', 'ProductID'], ['Products!A2', 101], ...]
+spreadsheet_trace("plan.xlsx", "input Leasing!B13")
+# ["'input Leasing'!B13", '+B12*Rate1',
+#  ["'input Leasing'!B12", 'end-start+1', ['end', 5.0], ['start', 1.0]], ['Rate1', 0.045]]
 ```
 
-By default duplicate dependency branches are kept, mirroring the repeated occurrences of a cell in the formulas; pass `trace_duplicates=False` to trace each referenced cell only once per formula:
+A reference to a sheet or to a name that does not exist is kept as `[cell, Missing(reason)]`.
+
+The options are keyword arguments:
+
+| Option | Default | |
+|---|---|---|
+| `trace_duplicates` | `True` | keep duplicate dependency branches; `False` traces each cell of a formula only once |
+| `explicit_sheets` | `"auto"` | write every cell with its sheet; by default, when the workbook has several sheets |
+| `max_steps` | `inf` | trace at most this number of cells; the value of the others is `ABORTED` |
+| `symbolic_subtraces` | `"auto"` | write repeated sub-traces as symbols; by default, when the trace has more than 1000 steps |
+
+With symbolic sub-traces, each sub-trace that occurs more than once becomes a symbol `s[k]`, defined in the condition of a `ConditionalExpression`. This keeps very large traces compact; a circular reference is always a symbol:
 
 ```python
-spreadsheet_trace("data.xlsx", "C5", trace_duplicates=False)
+trace = spreadsheet_trace("names.xlsx", "Riepilogo!B7", symbolic_subtraces=True)
+trace.expr
+# ["'Riepilogo'!B7", "'Gen 2025'!Totale+'Gen 2025'!B5", s[1], s[1]]
+trace.condition
+# {s[1]: ["'Gen 2025'!Totale", 'SUM(Vendite)', ["'Gen 2025'!B2", 100.0], ...]}
+
+spreadsheet_trace("circular.xlsx", "Circ!B2")
+# ConditionalExpression(expr=s[1], condition={s[1]: ['Circ!B2', '+C2+1', ['Circ!C2', '+B2*0.5', s[1]]]})
 ```
 
-Instead of a file path, a `(sheets, data, formulas)` triple as returned by `import_all` can be passed directly:
+Instead of a file, the `(sheets, data, formulas, names)` given by `spreadsheet_import` can be passed directly.
+
+### `spreadsheet_parse`
+
+Find all the cells involved in a formula, in order, with ranges expanded:
 
 ```python
-from spreadsheet_toolkit import import_all, spreadsheet_trace
+from spreadsheet_toolkit import spreadsheet_parse
 
-book = import_all("book.xlsx")
-spreadsheet_trace(book, "D1")
+spreadsheet_parse("SUM(B2:C3)+Input!$B$2")
+# ['B2', 'C2', 'B3', 'C3', 'Input!B2']
+
+spreadsheet_parse('IF(A1>0,"B2",C3)')
+# ['A1', 'C3']
 ```
 
-### `import_all`
+### `spreadsheet_contract` and `spreadsheet_expand`
 
-Import sheet names, cell values and formulas from a workbook, in one call. Repeated imports of the same (unmodified) file return a cached result.
+Contract a list of cells into ranges, aggregating rows, columns and ranges, and expand a range back into its cells. Labels that are not cells, such as defined names, pass through:
 
 ```python
-from spreadsheet_toolkit import import_all
+from spreadsheet_toolkit import spreadsheet_contract, spreadsheet_expand
 
-sheets, data, formulas = import_all("book.xlsx")
+spreadsheet_contract(["Data!B2", "Data!C2", "Data!B3", "Data!C3", "Data!E7", "start"])
+# ['Data!B2:C3', 'Data!E7', 'start']
+
+spreadsheet_expand("Data!B2:C3")
+# ['Data!B2', 'Data!C2', 'Data!B3', 'Data!C3']
+```
+
+The single steps are available as `contract_spreadsheet_rows`, `contract_spreadsheet_columns`, `contract_spreadsheet_row_ranges` and `contract_spreadsheet_column_ranges`:
+
+```python
+from spreadsheet_toolkit import contract_spreadsheet_rows
+
+contract_spreadsheet_rows(["Data!B2", "Data!C2", "Data!E2", "Data!B3"])
+# ['Data!B2:C2', 'Data!E2', 'Data!B3']
+```
+
+### `spreadsheet_import`
+
+Import the sheet names, cell values, formulas and defined names of a workbook, in one call. Repeated imports of the same (unmodified) file return a cached result.
+
+```python
+from spreadsheet_toolkit import spreadsheet_import
+
+sheets, data, formulas, names = spreadsheet_import("book.xlsx")
 
 sheets
 # ['Data', 'Summary']
 
 data[0]       # 2D list of cell values of the first sheet ("" for empty cells)
-# [[10, 20, ''], ['hello', 'world', '']]
+# [[10.0, 20.0, 30.0], ['hello', 'world', '']]
 
 formulas[0]   # same shape: formula strings without "=", "" for non-formula cells
 # [['', '', 'A1+B1'], ['', '', '']]
+
+names         # (name, scope, reference), with scope "" for a workbook name
+# [('Rate1', '', 'Data!$B$1'), ('Total', 'Summary', 'Summary!$B$5')]
 ```
 
-### `index_to_position`
+Each part is also given by `import_spreadsheet_sheets`, `import_spreadsheet_data`, `import_spreadsheet_formulas` and `import_spreadsheet_defined_names`.
 
-Convert a cell reference (plain or absolute) to a `(row, column)` tuple with 1-based indices.
+### `spreadsheet_convert`
+
+Convert a cell into a `(row, column)` grid position, or a grid position into a cell; a column number gives its letters. Absolute references (`$B$10`) are accepted.
 
 ```python
-from spreadsheet_toolkit import index_to_position
+from spreadsheet_toolkit import spreadsheet_convert
 
-index_to_position("A1")
-# (1, 1)
+spreadsheet_convert("J2")
+# (2, 10)
 
-index_to_position("C5")
-# (5, 3)
+spreadsheet_convert((2, 10))
+# 'J2'
 
-index_to_position("AA1")
-# (1, 27)
-
-index_to_position("$B$10")
-# (10, 2)
+spreadsheet_convert(28)
+# 'AB'
 ```
 
-### `position_to_index`
+The two directions are `spreadsheet_index_to_position` and `position_to_spreadsheet_index`.
 
-Convert a `(row, column)` position back to a cell reference string.
-
-```python
-from spreadsheet_toolkit import position_to_index
-
-position_to_index((1, 1))
-# 'A1'
-
-position_to_index((5, 3))
-# 'C5'
-
-position_to_index((1, 27))
-# 'AA1'
-```
-
-The 0.1.x function names also remain available; see the [changelog](https://github.com/Daniele-Gregori/PyPI-packages/blob/main/packages/spreadsheet-toolkit/CHANGELOG.md).
+The function names of the earlier versions also remain available; see the [changelog](https://github.com/Daniele-Gregori/PyPI-packages/blob/main/packages/spreadsheet-toolkit/CHANGELOG.md).
 
 ## Performance
 
-The Python `spreadsheet_trace` produces identical traces to the Wolfram Language original while running roughly 40–130× faster; see the [benchmark](https://github.com/Daniele-Gregori/PyPI-packages/blob/main/packages/spreadsheet-toolkit/benchmark/BENCHMARK.md).
+The Python functions give the same results as the Wolfram Language originals, and `spreadsheet_trace` produces identical traces while running roughly 6–20× faster; see the [benchmark](https://github.com/Daniele-Gregori/PyPI-packages/blob/main/packages/spreadsheet-toolkit/benchmark/BENCHMARK.md).
 
 ## See also
 
 This Python package is a translation of the following **Wolfram Language** functions:
 
-- [**SpreadsheetTrace**](https://resources.wolframcloud.com/FunctionRepository/resources/SpreadsheetTrace) (resource function by Daniele Gregori)
-- the `SpreadsheetToolkit` package by Daniele Gregori, in turn based on:
-  - [**SpreadsheetIndexToPosition**](https://resources.wolframcloud.com/FunctionRepository/resources/SpreadsheetIndexToPosition) (resource function by Sjoerd Smit)
-  - [**PositionToSpreadsheetIndex**](https://resources.wolframcloud.com/FunctionRepository/resources/PositionToSpreadsheetIndex) (resource function by Sjoerd Smit)
+- [**SpreadsheetTrace**](https://resources.wolframcloud.com/FunctionRepository/resources/SpreadsheetTrace) (resource function by Daniele Gregori), version 2.0.0
+- the `SpreadsheetToolkit` paclet by Daniele Gregori
 
 ## License
 

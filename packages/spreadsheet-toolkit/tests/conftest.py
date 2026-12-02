@@ -1,6 +1,6 @@
-"""Shared fixtures: the example spreadsheets used by the Wolfram
-``SpreadsheetTrace`` resource-function tests, stored locally under
-``tests/data``."""
+"""Shared fixtures: the example spreadsheets of the Wolfram tests of
+``SpreadsheetTrace`` and of the ``SpreadsheetToolkit`` paclet, stored locally
+under ``tests/data``."""
 
 from pathlib import Path
 
@@ -17,5 +17,5 @@ def _data_fixture(number: int):
     return fixture
 
 
-for _n in range(1, 11):
+for _n in range(1, 14):
     globals()[f"_file{_n}_fixture"] = _data_fixture(_n)
