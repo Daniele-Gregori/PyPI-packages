@@ -8,6 +8,8 @@ Packages currently hosted on the Python Package Index (PyPI):
 
 * [complex-range](https://pypi.org/project/complex-range/): generate ranges of complex numbers;
 
+* [complexity-range](https://pypi.org/project/complexity-range/): generate ranges of numbers bounded by complexity;
+
 * [farey](https://pypi.org/project/farey/): generate Farey sequences and ranges;
 
 * [find-closed-form](https://pypi.org/project/find-closed-form/): find closed-form expressions for numerical values;
@@ -22,7 +24,7 @@ Packages currently hosted on the Python Package Index (PyPI):
 
 * [tba-solve](https://pypi.org/project/tba-solve/): numerical solver for Thermodynamic Bethe Ansatz integral equations;
 
-* [transform-tabular](https://pypi.org/project/transform-tabular/): apply a single function across an entire DataFrame;
+* [transform-tabular](https://pypi.org/project/transform-tabular/): transform all the columns, single columns or selected rows of a DataFrame;
 
 * [transcendental-range](https://pypi.org/project/transcendental-range/): generate ranges of transcendental numbers.
 
