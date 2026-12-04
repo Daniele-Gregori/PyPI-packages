@@ -9,11 +9,11 @@
 
        python benchmark/bench_python.py
 
-   The definitions are loaded from the LeafComplexity 1.0.0 kernel file
-   (wolfram/LeafComplexity-1-0-0-kernel.wl). *)
+   The definitions are loaded from the LeafComplexity 1.1.0 kernel file
+   (wolfram/1.1.0/Kernel/LeafComplexity-1-1-0-kernel.wl). *)
 
 Get[FileNameJoin[{DirectoryName[$InputFileName], "..", "wolfram",
-  "LeafComplexity-1-0-0-kernel.wl"}]];
+  "1.1.0", "Kernel", "LeafComplexity-1-1-0-kernel.wl"}]];
 
 small = (x + 2)/(y - 2);
 medium = (2 x^(1/3) + I)/(x - 2 - 3 I) - 5/x^2;
@@ -29,7 +29,11 @@ cases = {
   {"poly-3var-12", Hold[LeafComplexity[poly3v]]},
   {"nested-table", Hold[LeafComplexity[nested]]},
   {"poly-2var-15-scaled", Hold[LeafComplexity[poly2v, scaledF]]},
-  {"poly-2var-15-proper", Hold[LeafComplexity[poly2v, Heads -> False]]}
+  {"poly-2var-15-proper", Hold[LeafComplexity[poly2v, Heads -> False]]},
+  {"poly-2var-15-weights", Hold[LeafComplexity[poly2v,
+    "SymbolWeights" -> {x -> 2, y -> 3, _Symbol -> 1}]]},
+  {"nested-table-undecomposed", Hold[LeafComplexity[nested,
+    "DecomposedHeads" -> None]]}
 };
 
 results = Map[

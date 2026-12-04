@@ -1,12 +1,13 @@
 """Tests for the leaf-complexity package.
 
 The TestBasicExamples, TestScope, TestCustomWrapping, TestHeadsOption,
-TestApplications and TestPropertiesAndRelations classes translate, one
-by one, all the examples of the original Wolfram Language LeafComplexity
-definition notebook; the expected values are the ones recorded there.
-The remaining classes add Heads -> False variants, edge cases and
-Python-specific coverage, whose expected values were computed with the
-original Wolfram Language definitions.
+TestDecomposedHeadsOption, TestSymbolWeightsOption, TestApplications,
+TestPropertiesAndRelations and TestNeatExamples classes translate, one
+by one, the examples of the original Wolfram Language LeafComplexity
+1.1.0 definition notebook; the expected values are the ones recorded
+there. The remaining classes add Heads -> False variants, edge cases
+and Python-specific coverage, whose expected values were computed with
+the original Wolfram Language definitions.
 """
 
 import pytest
@@ -14,13 +15,13 @@ from fractions import Fraction
 
 import sympy
 from sympy import (
-    Abs, E, Function, I, Mod, Mul, Rational, S, exp, log, nan, oo, pi,
-    simplify, sqrt, symbols, zoo,
+    Abs, Add, E, Function, I, Mod, Mul, Pow, Rational, S, Symbol, atan,
+    csch, exp, log, nan, oo, pi, simplify, sin, sqrt, symbols, zoo,
 )
 
 from leaf_complexity import leaf_complexity
 
-x, y, a, b = symbols("x y a b")
+x, y, a, b, c = symbols("x y a b c")
 
 
 # ===========================================================================
@@ -157,6 +158,67 @@ class TestHeadsOption:
 
 
 # ===========================================================================
+# Wolfram Language notebook — Options: DecomposedHeads
+# ===========================================================================
+
+class TestDecomposedHeadsOption:
+    def test_no_decomposition(self):
+        """WL: LeafComplexity[2192/3391, "DecomposedHeads" -> None]
+        == 5583/3391, LeafComplexity[2 + 3 I, "DecomposedHeads" -> None]
+        == 1 + Sqrt[13]."""
+        assert (leaf_complexity(Rational(2192, 3391), decomposed_heads=None)
+                == Rational(5583, 3391))
+        assert leaf_complexity(2 + 3 * I, decomposed_heads=None) == 1 + sqrt(13)
+
+    def test_default_decomposition(self):
+        """WL: LeafComplexity[2192/3391] == 5585,
+        LeafComplexity[2 + 3 I] == 7"""
+        assert leaf_complexity(Rational(2192, 3391)) == 5585
+        assert leaf_complexity(2 + 3 * I) == 7
+
+    def test_decompose_only_rational_or_complex(self):
+        """WL: LeafComplexity[1/2 + I/3, "DecomposedHeads" -> Rational]
+        == 1 + Sqrt[13]/6, and with "DecomposedHeads" -> Complex
+        == 17/6."""
+        z = Rational(1, 2) + I / 3
+        assert leaf_complexity(z, decomposed_heads=Rational) == 1 + sqrt(13) / 6
+        assert leaf_complexity(z, decomposed_heads=complex) == Rational(17, 6)
+
+    def test_decompose_dict(self):
+        """WL: LeafComplexity[<|a -> 2, b -> 3, c -> 4|>] == 11 (values
+        only), and with "DecomposedHeads" -> Association == 17 (the full
+        Normal form, a list of key-value pairs)."""
+        assert leaf_complexity({a: 2, b: 3, c: 4}) == 11
+        assert leaf_complexity({a: 2, b: 3, c: 4}, decomposed_heads=dict) == 17
+
+
+# ===========================================================================
+# Wolfram Language notebook — Options: SymbolWeights
+# ===========================================================================
+
+class TestSymbolWeightsOption:
+    def test_weigh_a_head(self):
+        """WL: LeafComplexity[Sin[Sin[1]], "SymbolWeights" -> {Sin -> 2}]
+        == 6, against 4 by default."""
+        assert leaf_complexity(sin(sin(1)), symbol_weights={sin: 2}) == 6
+        assert leaf_complexity(sin(sin(1))) == 4
+
+    def test_weigh_symbols_with_catch_all(self):
+        """WL: LeafComplexity[Exp[-Exp[a + b]]/Sinh[a b], "SymbolWeights"
+        -> {E -> 3, Csch -> 6, a -> 2, b -> 2, _Symbol -> 1}] == 28,
+        against 13 + 2 E by default.
+
+        WL evaluates the input to Csch[a b]/E^E^(a + b), and the weights
+        refer to that form. SymPy keeps 1/sinh(a*b), so the expression
+        is written here directly with csch; exp(z) is measured as the
+        WL Power[E, z]."""
+        expr = exp(-exp(a + b)) * csch(a * b)
+        weights = {E: 3, csch: 6, a: 2, b: 2, Symbol: 1}
+        assert leaf_complexity(expr, symbol_weights=weights) == 28
+        assert leaf_complexity(expr) == 13 + 2 * E
+
+
+# ===========================================================================
 # Wolfram Language notebook — Applications
 # ===========================================================================
 
@@ -221,6 +283,35 @@ class TestApplications:
         assert simple == [closed_forms[2], closed_forms[4],
                           closed_forms[5], closed_forms[6]]
 
+    def test_sort_transcendental_range(self):
+        """Sort a range of transcendental numbers giving a different
+        weight to each symbol. WL: SortBy[trarange, LeafComplexity[#,
+        "SymbolWeights" -> {Pi -> 1, E -> 2, ArcTan -> 4, _Symbol -> 6},
+        "DecomposedHeads" -> None]&] == {Pi, E, ArcTan[2], ArcTan[3],
+        Pi/2, 3 Pi/4, ArcTan[4], 2 ArcTan[2], 3 ArcTan[2], 2 ArcTan[3],
+        3 ArcTan[3], 2 ArcTan[4], 3 ArcTan[4]}.
+
+        trarange is TranscendentalRange[4, Method -> {Exp, ArcTan}], the
+        same as transcendental_range(4, method=['exp', 'atan']). WL
+        SortBy breaks ties in canonical order whereas Python's sort
+        keeps the input order, so the tied elements are not compared by
+        position."""
+        trarange = [atan(2), atan(3), atan(4), pi / 2, 2 * atan(2),
+                    3 * pi / 4, 2 * atan(3), 2 * atan(4), E, pi,
+                    3 * atan(2), 3 * atan(3), 3 * atan(4)]
+        weights = {pi: 1, E: 2, atan: 4, Symbol: 6}
+
+        def key(e):
+            return leaf_complexity(e, symbol_weights=weights,
+                                   decomposed_heads=None)
+
+        result = sorted(trarange, key=key)
+        assert result[:8] == [pi, E, atan(2), atan(3), pi / 2, 3 * pi / 4,
+                              atan(4), 2 * atan(2)]
+        assert [key(e) for e in result] == [
+            2, 3, 7, 8, Rational(17, 2), Rational(35, 4), 9, 15,
+            16, 16, 17, 17, 18]
+
 
 # ===========================================================================
 # Wolfram Language notebook — Properties and Relations
@@ -261,6 +352,35 @@ class TestPropertiesAndRelations:
 # ===========================================================================
 
 class TestNeatExamples:
+    @staticmethod
+    def discr_gen_factorial(start, stop, step):
+        """WL: discrGenFactorial[x_, y_, s_] :=
+        LeafComplexity[Range[x, y, s], Identity, Times]"""
+        n = int((Rational(stop) - start) / step)
+        return leaf_complexity([start + k * step for k in range(n + 1)],
+                               lambda v: v, Mul)
+
+    def test_generalized_factorial(self):
+        """The values match those of Factorial: WL:
+        Table[discrGenFactorial[1, n, 1], {n, 1, 6}] ==
+        {1, 2, 6, 24, 120, 720}."""
+        assert ([self.discr_gen_factorial(1, n, 1) for n in range(1, 7)]
+                == [1, 2, 6, 24, 120, 720])
+
+    def test_generalized_factorial_rational_steps(self):
+        """And generalize them, remaining integer: WL: Transpose[Table[
+        discrGenFactorial[1, 1 + n/s, 1/s], {n, 0, 5}, {s, 1, 5}]]."""
+        grid = [[self.discr_gen_factorial(1, 1 + Rational(n, s),
+                                          Rational(1, s))
+                 for n in range(6)] for s in range(1, 6)]
+        assert grid == [
+            [1, 2, 6, 24, 120, 720],
+            [1, 6, 12, 120, 360, 5040],
+            [1, 12, 180, 360, 7560, 181440],
+            [1, 20, 120, 3360, 6720, 241920],
+            [1, 30, 1050, 42000, 1890000, 3780000],
+        ]
+
     def test_log2exp2_complexity(self):
         """Doubly nested Log/Exp wrapping shows no overflow.
 
@@ -416,6 +536,97 @@ class TestMiscWolframVerified:
 
 
 # ===========================================================================
+# Options — further cases verified against the WL 1.1.0 definitions
+# ===========================================================================
+
+class TestOptionsWolframVerified:
+    CASES = [
+        # True and False are symbols in WL: {True, False}, {_Symbol -> 3}
+        ([True, False], dict(symbol_weights={Symbol: 3}), 10),
+        # the head of NumeratorDenominator: 1/2, {List -> 0, _Symbol -> 1}
+        (Rational(1, 2), dict(symbol_weights={list: 0, Symbol: 1}), 4),
+        (pi, dict(symbol_weights={pi: -5}), 6),
+        # as with ReplaceAll, no rule after _Symbol applies
+        (pi, dict(symbol_weights={Symbol: 6, pi: 1}), 7),
+        (E**2, dict(symbol_weights={E: 3, Pow: 5, Symbol: 1}), 11),
+        ([zoo], dict(symbol_weights={Symbol: 2}), oo),
+        ([oo], dict(symbol_weights={Symbol: 2}), oo),
+        (sin(x) + 1, dict(heads=False, symbol_weights={x: 5, Symbol: 1}), 7),
+        ({a: 2, b: 3, c: 4}, dict(heads=False, decomposed_heads=dict), 13),
+        ({a: 2, b: 3, c: 4}, dict(heads=False), 10),
+        ({a: Rational(1, 2), (0, 1): 2 + I},
+         dict(decomposed_heads=(Rational, complex, dict)), 15),
+        ({a: Rational(1, 2), (0, 1): 2 + I},
+         dict(decomposed_heads=dict), Rational(15, 2) + sqrt(5)),
+        (Rational(-3, 2), dict(decomposed_heads=None), Rational(5, 2)),
+        ([Rational(2, 3), 4], dict(heads=False, decomposed_heads=None),
+         Rational(17, 3)),
+        ({}, dict(decomposed_heads=dict), 2),
+    ]
+
+    @pytest.mark.parametrize("expr,options,expected", CASES, ids=str)
+    def test_options(self, expr, options, expected):
+        assert leaf_complexity(expr, **options) == expected
+
+    def test_unmatched_symbols_stay_symbolic(self):
+        """WL: LeafComplexity[Sin[x], "SymbolWeights" -> {Sin -> 2}] ==
+        3 + Abs[x], LeafComplexity[x + 1, "SymbolWeights" -> {x -> 2}] ==
+        4 + Abs[Plus] (the head keeps here its SymPy name, Add) and
+        LeafComplexity[Pi + x, "SymbolWeights" -> {x -> 2, Plus -> 0}]
+        == 3 + Pi."""
+        assert leaf_complexity(sin(x), symbol_weights={sin: 2}) == 3 + Abs(x)
+        assert (leaf_complexity(x + 1, symbol_weights={x: 2})
+                == 4 + Abs(Symbol("Add")))
+        assert leaf_complexity(pi + x, symbol_weights={x: 2, Add: 0}) == 3 + pi
+
+    def test_indeterminate(self):
+        """WL: LeafComplexity[{Indeterminate}, "SymbolWeights" ->
+        {List -> 1}] == Indeterminate"""
+        assert leaf_complexity([nan], symbol_weights={list: 1}) is nan
+
+    def test_scaling_and_wrapping(self):
+        """WL: LeafComplexity[x + 2/3, #^2&, "DecomposedHeads" -> None]
+        == 31/9; LeafComplexity[x + Pi, #^2&, "SymbolWeights" ->
+        {x -> 3, _Symbol -> 1}] == 12, and the same with Plus as third
+        argument."""
+        square = lambda v: v**2
+        assert (leaf_complexity(x + Rational(2, 3), square,
+                                decomposed_heads=None) == Rational(31, 9))
+        weights = {x: 3, Symbol: 1}
+        assert leaf_complexity(x + pi, square, symbol_weights=weights) == 12
+        assert leaf_complexity(x + pi, square, lambda s, v: s + v,
+                               symbol_weights=weights) == 12
+
+    def test_wrapping_undecomposed_numbers(self):
+        """Deviation from LeafComplexity 1.1.0, where with a wrapping
+        function a Rational or Complex that is not decomposed is
+        skipped: the wlc and pwlc definitions compute g[s, f[e]]
+        without assigning it to s. WL: LeafComplexity[x + 2/3, Abs,
+        Plus, "DecomposedHeads" -> None] == 3, LeafComplexity[2 + 3 I,
+        Abs, Plus, "DecomposedHeads" -> None] == 1. Here they are
+        wrapped like every other leaf, so that g = Plus recovers the
+        two-argument form, as the notebook states."""
+        plus = lambda s, v: s + v
+        assert (leaf_complexity(x + Rational(2, 3), Abs, plus,
+                                decomposed_heads=None) == Rational(11, 3))
+        for expr in (x + Rational(2, 3), 2 + 3 * I, [Rational(2, 3), 4]):
+            for heads in (True, False):
+                assert (leaf_complexity(expr, Abs, plus, heads=heads,
+                                        decomposed_heads=None)
+                        == leaf_complexity(expr, Abs, heads=heads,
+                                           decomposed_heads=None))
+
+    def test_callable_weights(self):
+        """A function of each symbol leaf (heads as SymPy classes), like
+        rules with patterns. WL: LeafComplexity[x + 2 y, "SymbolWeights"
+        -> {Plus | Times | Power -> 0, _Symbol -> 1}] == 5"""
+        def weigh(sym):
+            return 0 if sym in (Add, Mul, Pow) else 1
+
+        assert leaf_complexity(x + 2 * y, symbol_weights=weigh) == 5
+
+
+# ===========================================================================
 # Additional coverage — Python objects
 # ===========================================================================
 
@@ -453,6 +664,14 @@ class TestPythonObjects:
     def test_dict_keys_are_ignored(self):
         assert leaf_complexity({x**5: 1}) == 3
         assert leaf_complexity({(1, 2, 3): 1}) == 3
+
+    def test_python_numbers_not_decomposed(self):
+        assert (leaf_complexity(Fraction(2192, 3391), decomposed_heads=None)
+                == Fraction(5583, 3391))
+        assert leaf_complexity(2.0 + 3.0j, decomposed_heads=None) == (
+            pytest.approx(4.60555127546399))
+        # Fraction is accepted as a synonym of Rational
+        assert leaf_complexity(Rational(1, 2), decomposed_heads=Fraction) == 5
 
     def test_deep_nesting(self):
         """A deeply nested list neither crashes nor miscounts."""
@@ -515,3 +734,12 @@ class TestStructuralProperties:
     def test_wrapping_without_f_raises(self):
         with pytest.raises(TypeError):
             leaf_complexity(x + 1, None, Mul)
+
+    def test_invalid_options_raise(self):
+        """WL ignores unknown "DecomposedHeads" values; here they raise."""
+        with pytest.raises(ValueError):
+            leaf_complexity(x + 1, decomposed_heads=Add)
+        with pytest.raises(ValueError):
+            leaf_complexity(x + 1, decomposed_heads=[Rational, "Complex"])
+        with pytest.raises(TypeError):
+            leaf_complexity(x + 1, symbol_weights=3)

@@ -23,9 +23,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 import sympy
-from sympy import I, Rational, expand, symbols
+from sympy import I, Rational, Symbol, expand, symbols
 
-from leaf_complexity import leaf_complexity
+from leaf_complexity import __version__, leaf_complexity
 
 x, y, z = symbols("x y z")
 
@@ -50,6 +50,11 @@ def build_cases():
         ("poly-2var-15-scaled", lambda: leaf_complexity(poly2v, scaled_f)),
         ("poly-2var-15-proper",
          lambda: leaf_complexity(poly2v, heads=False)),
+        ("poly-2var-15-weights",
+         lambda: leaf_complexity(poly2v,
+                                 symbol_weights={x: 2, y: 3, Symbol: 1})),
+        ("nested-table-undecomposed",
+         lambda: leaf_complexity(nested, decomposed_heads=None)),
     ]
 
 
@@ -77,6 +82,7 @@ def main():
         })
     print(json.dumps({
         "python": platform.python_version(),
+        "leaf_complexity": __version__,
         "sympy": sympy.__version__,
         "machine": platform.machine(),
         "results": results,

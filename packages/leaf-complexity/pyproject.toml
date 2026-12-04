@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "leaf-complexity"
-version = "0.7.0"
+version = "0.8.0"
 description = "Compute a sum or other complexity measure over all atoms of a symbolic expression"
 readme = "README.md"
 license = "MIT"
