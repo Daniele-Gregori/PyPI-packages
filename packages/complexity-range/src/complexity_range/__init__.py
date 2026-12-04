@@ -1,6 +1,6 @@
 """complexity-range — Generate ranges of numbers bounded by complexity."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __author__ = "Daniele Gregori"
 
 from complexity_range.core import complexity_range
