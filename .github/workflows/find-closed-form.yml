@@ -26,7 +26,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        python-version: ["3.9", "3.11", "3.13"]
+        python-version: ["3.10", "3.12", "3.14"]
 
     steps:
       - uses: actions/checkout@v4
@@ -42,11 +42,10 @@ jobs:
           pip install -e ".[dev]"
 
       # The search-range packages are installed from the local tree until
-      # they are published; transcendental-range needs Python >= 3.10.
+      # they are published.
       - name: Install search-range packages (local)
         run: pip install ../algebraic-range
-      - name: Install transcendental-range (local, Python >= 3.10)
-        if: matrix.python-version != '3.9'
+      - name: Install transcendental-range (local)
         run: pip install ../transcendental-range
 
       - name: Run tests
