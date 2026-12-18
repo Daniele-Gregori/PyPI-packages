@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "complexity-range"
-version = "0.2.0"
+version = "0.7.0"
 description = "Generate ranges of numbers bounded by complexity"
 readme = "README.md"
 license = "MIT"
@@ -24,6 +24,7 @@ keywords = [
     "rational",
     "algebraic",
     "square-root",
+    "nesting",
     "closed-form",
     "symbolic",
     "sympy",
@@ -44,7 +45,7 @@ classifiers = [
 ]
 dependencies = [
     "leaf-complexity>=0.8.0",
-    "sympy>=1.8",
+    "sympy>=1.9",
 ]
 
 [project.optional-dependencies]
