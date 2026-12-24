@@ -20,6 +20,8 @@ Packages currently hosted on the Python Package Index (PyPI):
 
 * [partition-while](https://pypi.org/project/partition-while/): partition a list by a condition on the sublists;
 
+* [random-rational](https://pypi.org/project/random-ratioanl/): randomly generate rational numbers;
+
 * [spreadsheet-toolkit](https://pypi.org/project/spreadsheet-toolkit/): tools and utilities for spreadsheet analysis;
 
 * [tba-solve](https://pypi.org/project/tba-solve/): numerical solver for Thermodynamic Bethe Ansatz integral equations;
