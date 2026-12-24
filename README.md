@@ -12,11 +12,11 @@ Packages currently hosted on the Python Package Index (PyPI):
 
 * Functions for data analysis:
 
+  * [col2dict](https://pypi.org/project/col2dict/): create nested dictionaries from columns of tabular data;
+
   * [spreadsheet-toolkit](https://pypi.org/project/spreadsheet-toolkit/): tools and utilities for spreadsheet analysis;
 
   * [transform-tabular](https://pypi.org/project/transform-tabular/): transform all the columns, single columns or selected rows of a DataFrame;
-
-  * [col2dict](https://pypi.org/project/col2dict/): create nested dictionaries from columns of tabular data;
 
 Functions for mathematical computation:
 
